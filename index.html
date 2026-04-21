@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Potential Barrier Quantum Lab</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #050508; color: #e0e0e0; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 20px; }
+        #canvasContainer { position: relative; width: 1000px; height: 400px; margin-bottom: 20px; }
+        canvas { background-color: #0b0c15; border: 2px solid #333; border-radius: 10px; box-shadow: 0 0 40px rgba(0, 255, 255, 0.1); cursor: default; }
+        .dashboard { display: flex; gap: 20px; width: 1000px; justify-content: space-between; align-items: stretch;}
+        .controls { flex: 1.2; background: #11121a; padding: 20px; border-radius: 10px; border: 1px solid #222; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+        input[type=range] { width: 100%; accent-color: #00ffff; cursor: pointer; }
+        label { font-weight: bold; font-size: 13px; color: #aaa; display: flex; justify-content: space-between; }
+        .val { color: #fff; }
+        button { padding: 12px; background: linear-gradient(90deg, #00ffff, #0088ff); color: #000; border: none; border-radius: 6px; font-weight: bold; font-size: 16px; cursor: pointer; text-transform: uppercase; transition: 0.3s; margin-top: 5px;}
+        button:hover { transform: scale(1.02); box-shadow: 0 0 15px #00ffff; }
+        .c-inc { color: #00FFFF; } .c-ref { color: #FF00FF; } .c-ins { color: #FFA500; } .c-tra { color: #32CD32; }
+        
+        /* Help Overlay Styles */
+        #helpOverlay { display: none; position: absolute; top: 0; left: 0; width: 1000px; height: 400px; background: rgba(0,0,0,0.92); border-radius: 10px; color: #f0f0f0; padding: 30px; box-sizing: border-box; z-index: 10; overflow-y: auto; }
+        #helpOverlay h3 { color: #ffd700; margin-top: 0; }
+        #helpOverlay p { line-height: 1.6; font-size: 14px; margin: 10px 0; }
+        .math-block { background: #1a1b26; padding: 10px; border-radius: 6px; font-family: monospace; color: #ffb86c; font-size: 14.5px; border: 1px solid #333; margin: 10px 0; }
+        .close-help { position: absolute; top: 15px; right: 20px; font-size: 24px; color: #888; cursor: pointer; }
+        .close-help:hover { color: #fff; }
+    </style>
+</head>
+<body>
+
+    <h2 style="color: #fff; font-weight: 300; letter-spacing: 3px; margin-bottom: 10px;">QUANTUM POTENTIAL BARRIER</h2>
+    
+    <div id="canvasContainer">
+        <canvas id="simCanvas" width="1000" height="400"></canvas>
+        <div id="helpOverlay">
+            <span class="close-help" onclick="toggleHelp()">×</span>
+            <h3>Theoretical Background: The Potential Barrier</h3>
+            <p>Solving the Time-Independent Schrödinger Equation (TISE) for a piecewise potential $V(x)$ reveals how quantum particles interact with barriers.</p>
+            
+            <p><strong>REGION I & III ($V=0$): Free Space</strong></p>
+            <p>Here, the wave acts as a traveling wave. The solution is a complex exponential: $\psi(x) = A e^{ikx} + B e^{-ikx}$. Note that '$B$' must be 0 in Region III, as no wave is reflecting back from infinity.</p>
+            <div class="math-block">k = \frac{\sqrt{2mE}}{\hbar}</div>
+            
+            <p><strong>REGION II ($V=V_0$): Inside the Barrier</strong></p>
+            <p>The solution depends entirely on whether the particle energy $E$ is above or below the barrier potential $V_0$. This is the specifications you requested, Tuba.</p>
+            
+            <p>• <strong>If $E < V_0$ (Quantum Tunneling):</strong> The solution is strictly real and non-oscillatory. It is a set of decaying and growing exponentials connecting the two free regions: $\psi(x) = C e^{-\kappa x} + D e^{\kappa x}$. This is the 'evanescent wave' that bleeds through the wall.</p>
+            <div class="math-block">\kappa = \frac{\sqrt{2m(V_0-E)}}{\hbar}</div>
+            
+            <p>• <strong>If $E > V_0$ (Scattering State):</strong> The particle flies over the barrier, but the potential change causes reflection. The momentum drops, stretching the wavelength inside the barrier. The solution oscillates with a new wave number '$k'$': $\psi(x) = C e^{ik'x} + D e^{-ik'x}$.</p>
+            <div class="math-block">k' = \frac{\sqrt{2m(E-V_0)}}{\hbar}</div>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div class="controls">
+            <div>
+                <label>Energy (E) <span class="val" id="eVal">50 eV</span></label>
+                <input type="range" id="energy" min="10" max="150" value="50">
+            </div>
+            <div>
+                <label>Barrier Height (V₀) <span class="val" id="vVal">80 eV</span></label>
+                <input type="range" id="v0" min="20" max="150" value="80">
+            </div>
+            <div>
+                <label>Barrier Width (L) <span class="val" id="wVal">40 pm</span></label>
+                <input type="range" id="width" min="10" max="100" value="40">
+            </div>
+            
+            <button onclick="fire()">Fire Wave Packet</button>
+        </div>
+        
+        <div class="controls" style="flex: 1; border-color: #333; justify-content: center; background: #0b0c15;">
+            <p style="font-size: 13px; color: #888; margin: 0 0 10px 0;">All physical information and legends are now projected onto the graph itself for a clean learning experience.</p>
+            <p style="font-size: 13px; color: #aaa; margin: 0; line-height: 1.5;">Grab and drag the Energy line (Cyan dash), Barrier top (Red line), or Barrier edges with your cursor directly on the graph to change physics on the fly.</p>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Physics Variables (eV and pm)
+    let E = 50, V0 = 80, L = 40;
+    let T = 0, R = 1, kappa = 0;
+    
+    // Animation Variables
+    let time = 0;
+    let packetCenter = 50;
+    let isRunning = false;
+    let waveState = 'waiting'; // waiting, incident, splitting, separated
+    let physicsLog = "Waiting to fire...";
+    
+    // Cursor Interaction Variables
+    let dragging = null; 
+    let hoverState = null;
+
+    function calcPhysics() {
+        if (E < V0) {
+            kappa = Math.sqrt(V0 - E) * 0.1;
+            let sinh = Math.sinh(kappa * L * 0.1);
+            T = 1 / (1 + (Math.pow(V0, 2) * Math.pow(sinh, 2)) / (4 * E * (V0 - E)));
+        } else if (E > V0) {
+            let k_prime = Math.sqrt(E - V0) * 0.1;
+            let sin = Math.sin(k_prime * L * 0.1);
+            T = 1 / (1 + (Math.pow(V0, 2) * Math.pow(sin, 2)) / (4 * E * (E - V0)));
+        } else {
+            T = 0; 
+        }
+        R = 1 - T;
+    }
+
+    function syncUI() {
+        document.getElementById('energy').value = E;
+        document.getElementById('eVal').innerText = E.toFixed(0) + " eV";
+        document.getElementById('v0').value = V0;
+        document.getElementById('vVal').innerText = V0.toFixed(0) + " eV";
+        document.getElementById('width').value = L;
+        document.getElementById('wVal').innerText = L.toFixed(0) + " pm";
+        calcPhysics();
+        if(!isRunning) packetCenter = 50; // stop old packet if running
+    }
+
+    // Sliders
+    ['energy', 'v0', 'width'].forEach(id => {
+        document.getElementById(id).addEventListener('input', (e) => {
+            let val = parseFloat(e.target.value);
+            if(id === 'energy') E = val;
+            if(id === 'v0') V0 = val;
+            if(id === 'width') L = val;
+            syncUI();
+        });
+    });
+
+    // --- CURSOR INTERACTION LOGIC (Preserved) ---
+    canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+        
+        let bStart = 500 - L/2;
+        let bEnd = 500 + L/2;
+        let eY = 250 - (E * 1.2);
+        let vY = 250 - (V0 * 1.2);
+
+        // Help Button Area check
+        let inHelp = (mouseX > 950 && mouseY > 350);
+        
+        // Handle Dragging actual physics
+        if (dragging === 'energy') { E = Math.max(10, Math.min(150, (250 - mouseY) / 1.2)); syncUI(); return; }
+        if (dragging === 'height') { V0 = Math.max(20, Math.min(150, (250 - mouseY) / 1.2)); syncUI(); return; }
+        if (dragging === 'width_right') { L = Math.max(10, Math.min(300, (mouseX - 500) * 2)); syncUI(); return; }
+        if (dragging === 'width_left') { L = Math.max(10, Math.min(300, (500 - mouseX) * 2)); syncUI(); return; }
+
+        // Determine Hover State
+        hoverState = null;
+        canvas.style.cursor = 'default';
+        if (inHelp) { canvas.style.cursor = 'help'; }
+        else if (Math.abs(mouseY - eY) < 10) { hoverState = 'energy'; canvas.style.cursor = 'ns-resize'; }
+        else if (Math.abs(mouseY - vY) < 10 && mouseX > bStart && mouseX < bEnd) { hoverState = 'height'; canvas.style.cursor = 'ns-resize'; }
+        else if (Math.abs(mouseX - bEnd) < 10 && mouseY > vY && mouseY < 250) { hoverState = 'width_right'; canvas.style.cursor = 'ew-resize'; }
+        else if (Math.abs(mouseX - bStart) < 10 && mouseY > vY && mouseY < 250) { hoverState = 'width_left'; canvas.style.cursor = 'ew-resize'; }
+    });
+
+    canvas.addEventListener('mousedown', (e) => { 
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+        
+        // Priority check for Help Button
+        if (mouseX > 950 && mouseY > 350) {
+            toggleHelp();
+            return;
+        }
+        
+        if (hoverState) dragging = hoverState; 
+    });
+    canvas.addEventListener('mouseup', () => { dragging = null; });
+    canvas.addEventListener('mouseleave', () => { dragging = null; });
+
+    function toggleHelp() {
+        let overlay = document.getElementById('helpOverlay');
+        if (overlay.style.display === 'block') {
+            overlay.style.display = 'none';
+            if(!isRunning) isRunning = true; // resume animation
+        } else {
+            overlay.style.display = 'block';
+            isRunning = false; // pause animation for reading
+        }
+    }
+
+    function fire() {
+        time = 0;
+        packetCenter = 50;
+        isRunning = true;
+        waveState = 'incident';
+        physicsLog = "Pulse Fired...";
+    }
+
+    // --- CANVAS HUD DRAWING FUNCTIONS ---
+    function drawHUD(ctx, T, R, V0, E, L, bStart, bEnd) {
+        // 1. Probabilities in top-left
+        ctx.font = "bold 22px 'Segoe UI'";
+        ctx.fillStyle = "#32CD32"; // Transmitted Lime
+        ctx.fillText(`T = ${(T * 100).toFixed(1)}%`, 20, 35);
+        ctx.fillStyle = "#FF00FF"; // Reflected Pink
+        ctx.fillText(`R = ${(R * 100).toFixed(1)}%`, 180, 35);
+
+        // 2. Color Legend in top-right
+        ctx.font = "bold 13px 'Segoe UI'";
+        ctx.fillStyle = "#00FFFF"; ctx.fillRect(850, 20, 15, 10); ctx.fillStyle = "#fff"; ctx.fillText("Incident", 870, 30);
+        ctx.fillStyle = "#FFA500"; ctx.fillRect(850, 40, 15, 10); ctx.fillStyle = "#fff"; ctx.fillText("Inside", 870, 50);
+        ctx.fillStyle = "#FF00FF"; ctx.fillRect(850, 60, 15, 10); ctx.fillStyle = "#fff"; ctx.fillText("Reflected", 870, 70);
+        ctx.fillStyle = "#32CD32"; ctx.fillRect(850, 80, 15, 10); ctx.fillStyle = "#fff"; ctx.fillText("Transmitted", 870, 90);
+
+        // 3. Regime Indicator in Bottom Center (100% states)
+        ctx.font = "bold 18px 'Segoe UI'";
+        ctx.textAlign = "center";
+        let regimeText = "";
+        let color = "#e0e0e0";
+
+        if (E < V0) {
+            regimeText = "Regime: Quantum Tunneling (E < V₀)";
+            if (R > 0.999) { regimeText = "Regime: Classical Barrier Limit (R ≈ 100%)"; color = "#ffd700"; }
+        } else if (E > V0) {
+            regimeText = "Regime: Above-Barrier Scattering (E > V₀)";
+            if (T > 0.999) { regimeText = "Regime: Quantum Resonance / Transmission (T ≈ 100%)"; color = "#ffd700"; }
+        } else { regimeText = "Threshold State (E = V₀)"; }
+
+        ctx.fillStyle = color;
+        ctx.fillText(regimeText, 500, 385);
+        ctx.textAlign = "start"; // reset text align for others
+
+        // 4. Physics Log (Bottom Left)
+        ctx.fillStyle = "#aaa"; ctx.font = "italic 13px 'Segoe UI'";
+        ctx.fillText(`Log: ${physicsLog}`, 20, 385);
+
+        // 5. Help Button ('?') Bottom Right
+        ctx.font = "bold 26px serif";
+        ctx.fillStyle = hoverState === null && canvas.style.cursor === 'help' ? "#fff" : "#ffd700";
+        ctx.fillText("?", 965, 385);
+        ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(972, 375, 15, 0, Math.PI*2); ctx.stroke();
+    }
+
+    function drawWavePacket(ctx, xCenter, amplitude, color, isRegion, startX, endX, dir) {
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = color;
+        
+        let freq = 0.15; 
+        
+        let drawn = false;
+        for (let x = startX; x <= endX; x++) {
+            let env = amplitude * Math.exp(-Math.pow(x - xCenter, 2) / (2 * 45 * 45));
+            let osc = 1;
+            
+            if (isRegion === 'decay') {
+                // Decay inside barrier
+                let depth = (x - startX) / (endX - startX);
+                env = amplitude * Math.exp(-kappa * depth * 25); 
+                osc = 1; 
+            } else if (isRegion === 'stretch') {
+                // Longer wavelength inside (E > V0)
+                let stretchesFreq = freq * Math.sqrt((E - V0) / E);
+                osc = Math.cos(stretchesFreq * x - dir * time * 0.2);
+            } else {
+                // Free propagation (Regions I & III)
+                osc = Math.cos(freq * x - dir * time * 0.2);
+            }
+            
+            let y = 250 - (env * osc * 80);
+            if (!drawn) { ctx.moveTo(x, y); drawn = true; } 
+            else { ctx.lineTo(x, y); }
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0; 
+    }
+
+    function drawInteractiveLines(ctx, bStart, bEnd, eY, vY, L) {
+        // Barrier Outline (Drag Top/Sides)
+        ctx.strokeStyle = (hoverState === 'height' || hoverState === 'width_left' || hoverState === 'width_right') ? "#fff" : "#e94560";
+        ctx.lineWidth = (hoverState === 'height' || hoverState === 'width_left' || hoverState === 'width_right') ? 4 : 2;
+        ctx.beginPath(); ctx.moveTo(bStart, 250); ctx.lineTo(bStart, vY); ctx.lineTo(bEnd, vY); ctx.lineTo(bEnd, 250); ctx.stroke();
+        ctx.fillStyle = "#e94560"; ctx.font = "12px sans-serif"; ctx.fillText("V₀", bStart + 5, vY - 10);
+        ctx.fillStyle = "#aaa"; ctx.fillText(`0 pm`, bStart - 10, 265); ctx.fillText(`${L} pm`, bEnd, 265);
+
+        // Energy Line (Drag ns)
+        ctx.strokeStyle = hoverState === 'energy' ? "#fff" : "rgba(0, 255, 255, 0.6)";
+        ctx.setLineDash([5, 5]); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, eY); ctx.lineTo(1000, eY); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = "#00ffff"; ctx.fillText(`E = ${E.toFixed(0)} eV`, 10, eY - 10);
+
+        // Center Axis
+        ctx.strokeStyle = "#444"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, 250); ctx.lineTo(1000, 250); ctx.stroke();
+    }
+
+    function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        let bStart = 500 - L/2;
+        let bEnd = 500 + L/2;
+        let eY = 250 - (E * 1.2);
+        let vY = 250 - (V0 * 1.2);
+
+        drawInteractiveLines(ctx, bStart, bEnd, eY, vY, L);
+        
+        // Draw projected HUD (probabilities, legends, log, etc.)
+        drawHUD(ctx, T, R, V0, E, L, bStart, bEnd);
+
+        // Wave Physics Engine
+        if (isRunning) {
+            let speed = 2.5;
+            packetCenter += speed;
+
+            // Log Ticker Logic
+            if (packetCenter < bStart - 50) waveState = 'incident';
+            else if (packetCenter >= bStart - 50 && packetCenter <= bEnd + 100) waveState = 'interacting';
+            else waveState = 'separated';
+
+            if (waveState === 'interacting') {
+                 if (E < V0) physicsLog = `Interacting (Tunneling: E<V₀)...`;
+                 else physicsLog = `Interacting (Scattering: E>V₀)...`;
+            } else if (waveState === 'separated') {
+                if (T < 0.001) physicsLog = `Separation Complete (100% Classical Reflection).`;
+                else if (T > 0.999) physicsLog = `Separation Complete (100% Quantum Transmission).`;
+                else physicsLog = `Separation Complete (Split into T/R waves).`;
+            }
+
+            // Region I: Incident (Cyan)
+            if (waveState === 'incident' || packetCenter < bStart + 150) {
+                drawWavePacket(ctx, packetCenter, 1.0, '#00FFFF', 'normal', 0, bStart, 1);
+            }
+
+            if (waveState === 'interacting' || waveState === 'separated') {
+                // Reflected (Pink)
+                let refCenter = bStart - (packetCenter - bStart);
+                if (R > 0.001) drawWavePacket(ctx, refCenter, Math.sqrt(R), '#FF00FF', 'normal', 0, bStart, -1);
+                
+                // Region II: Inside (Orange)
+                if (packetCenter <= bEnd + 200) {
+                    if (E < V0) drawWavePacket(ctx, bStart, 1.0, '#FFA500', 'decay', bStart, bEnd, 1);
+                    else drawWavePacket(ctx, packetCenter, 1.0, '#FFA500', 'stretch', bStart, bEnd, 1);
+                }
+
+                // Region III: Transmitted (Green)
+                let transCenter = bEnd + (packetCenter - bStart);
+                if (T > 0.001) drawWavePacket(ctx, transCenter, Math.sqrt(T), '#32CD32', 'normal', bEnd, 1000, 1);
+            }
+        }
+
+        time++;
+        requestAnimationFrame(animate);
+    }
+    
+    syncUI();
+    animate();
+</script>
+</body>
+</html>
